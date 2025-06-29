@@ -1,27 +1,37 @@
+#include <Arduino.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
+#include <avr/pgmspace.h>
 
-LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE);
 
-// LiquidCrystal_I2C lcd(0x27, 16, 2); // 16x2 LCD
+
+LiquidCrystal_I2C lcd(0x27, 16, 2); // 16x2 LCD
 
 #include "mario.h"
-
 #include "ngguu.h"
-
 #include "hp.h"
+#include "tetris.h"
+#include "im.h"
+#include "nokia.h"
+#include "sonic.h"
+#include "pinkpan.h"
+#include "pacman.h"
+#include "mii.h"
+#include "lion.h"
+
+// Song Files C modules
 
 
-const int downPin = 12;
-const int upPin = 13;
-const int playPin = 8;
-const int pausePin = 7;
 const int buzzerPin = 2;
+const int downPin = 3;
+const int upPin = 4;
+const int playPin = 5;
+//const int ledVisualPin = 6;
 
 int selectedSong = 0;
 
 const int songMin = 0;
-const int songMax = 2;
+const int songMax = 10;
 
 String keyPress = "";
 
@@ -30,10 +40,99 @@ bool isPlaying = false;
 bool stopSong = false;
 bool debounce = false;
 
+const String songNames[songMax + 1] = {
+  "Super Mario Bros ",
+  "Rickroll        ",
+  "Harry Potter    ",
+  "Tetris          ",
+  "Imperial March  ",
+  "Nokia Ringtone  ",
+  "Sonic           ",
+  "Pink Panther    ",
+  "Pacman          ",
+  "Mii Channel     ",
+  "The Lions Sleeps",
+};
+
+const uint16_t* songThemes[songMax + 1] = {
+  marioTheme,
+  ngguuTheme,
+  hpTheme,
+  tetrisTheme,
+  imTheme,
+  nokiaTheme,
+  sonicTheme,
+  pinkpanTheme,
+  pacmanTheme,
+  miiTheme,
+  lionTheme,
+};
+
+const int songsTempos[songMax + 1] = {
+  marioTempo,
+  ngguuTempo,
+  hpTempo,
+  tetrisTempo,
+  imTempo,
+  nokiaTempo,
+  sonicTempo,
+  pinkpanTempo,
+  pacmanTempo,
+  miiTempo,
+  lionTempo,
+};
+
+
+const int songsLengths[songMax + 1] = {
+  marioLength,
+  ngguuLength,
+  hpLength,
+  tetrisLength,
+  imLength,
+  nokiaLength,
+  sonicLength,
+  pinkpanLength,
+  pacmanLength,
+  miiLength,
+  lionLength,
+};
+
 unsigned long lastNoteTime = 0;
 int currentNoteIndex = 0;
 
+void updateLCD(int selectedSong) {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Song #" + String(selectedSong + 1));
+  lcd.setCursor(0, 1);
+  lcd.print(songNames[selectedSong]);
+  // switch (selectedSong) {
+  //   case 0:
+  //     lcd.print("Super Mario Bros");
+  //     break;
+  //   case 1:
+  //     lcd.print("Never Gonna Give");
+  //     break;
+  //   case 2:
+  //     lcd.print("Harry Potter    ");
+  //     break;
+  //   case 3:
+  //     lcd.print("Tetris          ");
+  //     break;
+  //   case 4:
+  //     lcd.print("Imperial March  ");
+  //     break;
+  //   case 5:
+  //     lcd.print("Fur Elise       ");
+  //     break;
+  //   case 6:
+  //     lcd.print("Nokia Ringtone  ");
+  //     break;
+  // }
 
+  Serial.print("Option ");
+  Serial.println(selectedSong);
+}
 
 void playSong(const uint16_t* song, int length, int tempo) {
 
@@ -44,18 +143,17 @@ void playSong(const uint16_t* song, int length, int tempo) {
 
   for (int i = 0; i < length; i += 2) {
 
-    // Check for "100" to stop song
-
     if (Serial.available() > 0) {
 
       String input = Serial.readStringUntil('\n');
 
       input.trim();
 
-      if (digitalRead(pausePin) == HIGH) {
+      if (digitalRead(playPin) == HIGH) {
 
         stopSong = true;
         noTone(buzzerPin);
+        delay(100); // Debounce delay
 
         break;
 
@@ -84,7 +182,7 @@ void playSong(const uint16_t* song, int length, int tempo) {
   }
 
 
-  noTone(buzzerPin); // make sure buzzer is off
+  noTone(buzzerPin);
 
 }
 
@@ -94,7 +192,7 @@ void setup() {
   pinMode(upPin, INPUT_PULLUP);
   pinMode(playPin, INPUT_PULLUP);
 
-  lcd.begin(16, 2);
+  lcd.init();
   lcd.backlight();
 
   Serial.begin(9600);
@@ -106,45 +204,56 @@ void setup() {
 
 void loop() {
 
-  if (digitalRead(playPin) == HIGH && isPlaying == false) {
-    playSong(marioTheme, marioLength, marioTempo);
-    isPlaying = true;
-    currentNoteIndex = 0;
-    lastNoteTime = millis();
-  }
-  
-  if(digitalRead(pausePin) == HIGH && isPlaying == true) {
-    noTone(buzzerPin);
-    isPlaying = false;
-    currentNoteIndex = 0;
-  }
-
-  if (isPlaying && millis() - lastNoteTime >= marioTempo) {
-    if (currentNoteIndex < marioLength) {
-      tone(buzzerPin, marioTheme[currentNoteIndex]);
-      lastNoteTime = millis();
-      currentNoteIndex++;
-    } else {
-      noTone(buzzerPin);   // End of song
-      isPlaying = false;
-    }
-  }
-
-  if (digitalRead(downPin) == HIGH && selectedSong < songMax) {
-    selectedSong++;
-    updateLCD(selectedSong);
-    delay(350); // simple debounce
-  }
-
-  if (digitalRead(upPin) == HIGH && selectedSong > songMin) {
-    selectedSong--;
-    updateLCD(selectedSong);
-    delay(350); // simple debounce
-  }
-
-  // if (digitalRead(pausePin) == HIGH) {
-  //   noTone(buzzerPin);
+  // if (digitalRead(playPin) == HIGH && isPlaying == false) {
+  //   playSong(marioTheme, marioLength, marioTempo);
+  //   isPlaying = true;
+  //   currentNoteIndex = 0;
+  //   lastNoteTime = millis();
   // }
+  
+  // if(digitalRead(pausePin) == HIGH && isPlaying == true) {
+  //   noTone(buzzerPin);
+  //   isPlaying = false;
+  //   currentNoteIndex = 0;
+  // }
+
+  // if (isPlaying && millis() - lastNoteTime >= marioTempo) {
+  //   if (currentNoteIndex < marioLength) {
+  //     tone(buzzerPin, marioTheme[currentNoteIndex]);
+  //     lastNoteTime = millis();
+  //     currentNoteIndex++;
+  //   } else {
+  //     noTone(buzzerPin);
+  //     isPlaying = false;
+  //   }
+  // }
+
+  if (digitalRead(downPin) == HIGH) {
+    
+    if (selectedSong == songMax) {
+      selectedSong = songMin; // IF SELECTEDSONG EQUALS MAX SONG AMOUNT, SELECTEDSONG RESETS.
+    } else if (selectedSong < songMax) {
+      selectedSong++;
+    }
+    updateLCD(selectedSong);
+    delay(350);
+  } // DOWN PIN SCROLL
+
+  if (digitalRead(upPin) == HIGH) {
+    
+    if (selectedSong == songMin) {
+      selectedSong = songMax; // IF SELECTEDSONG EQUALS MAX SONG AMOUNT, SELECTEDSONG RESETS.
+    } else if (selectedSong > songMin) {
+      selectedSong--;
+    }
+    updateLCD(selectedSong);
+    delay(350);
+  } // DOWN PIN SCROLL
+  
+  if (digitalRead(playPin) == HIGH) {
+    playSong(songThemes[selectedSong], songsLengths[selectedSong], songsTempos[selectedSong]);
+    delay(350);
+  } // DOWN PIN SCROLL
 
   Serial.println(isPlaying);
 
@@ -169,8 +278,10 @@ void loop() {
         playSong(hpTheme, hpLength, hpTempo);
         break;
     }
+  }
+}  
 
-
+// }
     // if (keyPress == "1") {
 
     //   playSong(marioTheme, marioLength, marioTempo);
@@ -190,28 +301,4 @@ void loop() {
 
     // }
 
-  }
 
-}
-
-void updateLCD(int selectedSong) {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Song #" + String(selectedSong + 1));
-  lcd.setCursor(0, 1);
-
-  switch (selectedSong) {
-    case 0:
-      lcd.print("NEVER GONNA GIVE");
-      break;
-    case 1:
-      lcd.print("IMPERIAL MARCH");
-      break;
-    case 2:
-      lcd.print("USSR ANTHEM");
-      break;
-  }
-
-  Serial.print("Option ");
-  Serial.println(selectedSong);
-}

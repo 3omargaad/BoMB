@@ -1,10 +1,9 @@
 #ifndef MARIO_H
-
 #define MARIO_H
 
-
+#include <stdint.h>
+#include <avr/pgmspace.h>
 #include "pitches.h"
-
 
 const uint16_t marioTheme[] PROGMEM = {
 

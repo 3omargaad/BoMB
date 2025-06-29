@@ -1,6 +1,8 @@
 #ifndef NGGUU_H
 #define NGGUU_H
 
+#include <stdint.h>
+#include <avr/pgmspace.h>
 #include "pitches.h"
 
 const uint16_t ngguuTheme[] PROGMEM = {
